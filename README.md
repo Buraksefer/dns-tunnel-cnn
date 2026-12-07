@@ -105,12 +105,24 @@ Sentetik veri sadece hızlı deneme içindir. Asıl sonuçlar için CIC veri set
 
 ### 2. Yerleştir
 
-PCAP dosyalarını kategoriye göre şu klasörlere koy (etiketleme yola göre yapılır):
+Sunucudaki yapı: `PCAP/` altında `Attack_heavy_Benign/` ve `Attack_Light_Benign/`
+klasörleri var; her birinin içinde `Attacks.zip` (saldırı) ve `Benign.zip` (normal)
+bulunur. Ayrıca en üst seviyede bir `Benign.zip` daha vardır.
+
+Zip'leri şöyle çıkar (etiket, hangi klasöre koyduğuna göre belirlenir):
 
 ```
-data/raw/benign/...pcap     → normal trafik   (label 0)
-data/raw/attack/...pcap     → saldırı/exfil   (label 1)
+data/raw/
+├── benign/              ← en üstteki Benign.zip buraya çıkar   (label 0)
+└── attack/
+    ├── heavy/           ← Attack_heavy_Benign/Attacks.zip      (label 1)
+    └── light/           ← Attack_Light_Benign/Attacks.zip      (label 1)
 ```
+
+- Her zip tek bir sınıftır, o yüzden etiketler temizdir.
+- `heavy` / `light` alt klasör adları `category` sütununa yazılır (EDA için faydalı).
+- İstersen senaryoların içindeki `Benign.zip` dosyalarını da `data/raw/benign/`
+  altına ayrı alt klasörlerle ekleyip normal örnek sayısını artırabilirsin.
 
 ### 3. PCAP → CSV'ye çevir
 
