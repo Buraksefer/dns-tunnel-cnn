@@ -1,0 +1,9 @@
+# ÖNEMLİ: PyTorch'u bu dosyadan DEĞİL, README'deki özel komutla kur.
+# (GPU/CUDA sürümü makineye göre değiştiği için ayrı kuruluyor.)
+
+numpy
+pandas
+scikit-learn
+matplotlib
+scapy
+tqdm

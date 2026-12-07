@@ -1,0 +1,26 @@
+# Sanal ortam
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Veri (büyük ve lisanslı -- GitHub'a konmaz)
+data/
+
+# Eğitilmiş modeller (büyük)
+models/
+*.pt
+*.pth
+
+# Çıktılar / grafikler
+reports/
+
+# İşletim sistemi / editör
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
