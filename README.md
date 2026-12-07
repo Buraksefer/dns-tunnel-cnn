@@ -89,13 +89,47 @@ python src/evaluate.py --data data/processed/synthetic.csv
 python src/features.py data/processed/synthetic.csv
 ```
 
-## Gerçek veri seti
+## Gerçek veri seti (CIC-Bell-DNS-EXF-2021)
 
-Sentetik veri sadece hızlı deneme içindir. Asıl sonuçlar için:
+Sentetik veri sadece hızlı deneme içindir. Asıl sonuçlar için CIC veri setini kullan.
 
-- **CIC-Bell-DNS-EXF-2021** — Canadian Institute for Cybersecurity.
-  İndirip `data/raw/` altına koy. PCAP ise `src/preprocess.py` içindeki
-  `pcap_to_df()` ile CSV'ye çevir (sütunlar: `domain`, `label`).
+> **Önemli:** CIC'in hazır CSV dosyaları sadece 30 sayısal özellik içerir, ham
+> alan adını (qname) İÇERMEZ. Karakter seviyeli CNN'imiz ham alan adına ihtiyaç
+> duyduğu için **PCAP** dosyalarını kullanıyoruz.
+
+### 1. İndir
+
+- Sayfa: https://www.unb.ca/cic/datasets/dns-exf-2021.html
+- "Download the dataset" → açılan **formu kendi bilgilerinle doldur** (Ad, Soyad,
+  E-posta, Kurum, Ülke). İndirme linki forma gönderilir.
+
+### 2. Yerleştir
+
+PCAP dosyalarını kategoriye göre şu klasörlere koy (etiketleme yola göre yapılır):
+
+```
+data/raw/benign/...pcap     → normal trafik   (label 0)
+data/raw/attack/...pcap     → saldırı/exfil   (label 1)
+```
+
+### 3. PCAP → CSV'ye çevir
+
+```powershell
+python src\prepare_cic.py --raw data\raw --out data\processed\cic.csv
+```
+
+### 4. Eğit ve değerlendir (sentetikle aynı komutlar)
+
+```powershell
+python src\train.py --data data\processed\cic.csv --epochs 15
+python src\evaluate.py --data data\processed\cic.csv
+python src\features.py data\processed\cic.csv
+```
+
+> **Etiketleme notu (rapora yaz):** Saldırı PCAP'leri çoğunlukla exfil trafiği
+> içerir ama arada normal arka plan sorguları da olabilir. Dosya bazında
+> etiketlediğimiz için bu küçük bir gürültü kaynağıdır. Daha temiz etiket için
+> CIC'in zaman damgası çizelgesi ya da exfil domaini filtresi kullanılabilir.
 
 ## Yöntem notları
 
