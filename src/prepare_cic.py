@@ -4,11 +4,16 @@ CIC'in hazir CSV'si ham alan adini icermez (sadece 30 sayisal ozellik).
 Karakter seviyeli CNN'imiz icin alan adi metni lazim, o da PCAP'lerde.
 Bu script PCAP'lerden DNS sorgu adlarini cikarip etiketler.
 
+NOT: CIC'in exfil araci (iodine turevi) standart-disi DNS sorgulari uretir;
+scapy'nin DNS cozucusu bunlari cozemez. Bu yuzden qname'i ham bayttan
+HOSGORULU bir cozucuyle cikariyoruz (bkz. _lenient_qname). Sadece UDP/53
+sorgulari (qr=0) alinir; yerel mDNS gurultusu (port 5353) haric tutulur.
+
 ETIKETLEME (dosya YOLUNA gore):
     yolunda 'benign' gecen pcap  -> label 0 (normal)
     yolunda 'attack'/'exf'/'malicious' gecen pcap -> label 1 (tunnel)
 
-Onerilen klasor duzeni (indirdikten sonra sen boyle yerlestir):
+Onerilen klasor duzeni:
     data/raw/benign/...pcap
     data/raw/attack/...pcap
 
@@ -37,16 +42,6 @@ def label_for_path(path: str):
     return None
 
 
-def find_pcaps(raw_dir: str):
-    """raw_dir altinda tum .pcap / .pcapng dosyalarini bulur."""
-    out = []
-    for root, _dirs, files in os.walk(raw_dir):
-        for f in files:
-            if f.lower().endswith((".pcap", ".pcapng", ".cap")):
-                out.append(os.path.join(root, f))
-    return sorted(out)
-
-
 def category_for_path(path: str) -> str:
     low = path.lower()
     heavy = "heavy" in low
@@ -58,26 +53,74 @@ def category_for_path(path: str) -> str:
     return "unknown"
 
 
-def extract_queries(pcap_path: str):
-    """Bir PCAP'ten DNS SORGULARINI tek tek (streaming) cikarir.
+def find_pcaps(raw_dir: str):
+    """raw_dir altinda tum .pcap / .pcapng dosyalarini bulur."""
+    out = []
+    for root, _dirs, files in os.walk(raw_dir):
+        for f in files:
+            if f.lower().endswith((".pcap", ".pcapng", ".cap")):
+                out.append(os.path.join(root, f))
+    return sorted(out)
 
-    Tum dosyayi belle(ge almaz; buyuk dosyalar icin PcapReader kullanir.
+
+def _lenient_qname(msg: bytes):
+    """DNS mesajindan (qr, qname, qtype) cozer; sorgu degilse None.
+
+    Standart etiket yapisina uymayan tunel sorgularinda da calisir:
+    gecersiz uzunluk baytini ayrac kabul eder, okunabilir karakterleri toplar.
+    """
+    if len(msg) < 13:
+        return None
+    qr = (msg[2] >> 7) & 1
+    qd = int.from_bytes(msg[4:6], "big")
+    if qd < 1:
+        return None
+    pos = 12
+    parts = []
+    clean = False
+    for _ in range(255):
+        if pos >= len(msg):
+            break
+        length = msg[pos]
+        if length == 0:
+            clean = True
+            pos += 1
+            break
+        if length & 0xC0:        # sikistirma isaretcisi -> dur
+            break
+        pos += 1
+        parts.append(msg[pos:pos + length].decode("latin1", "replace"))
+        pos += length
+    qtype = 0
+    if clean and pos + 2 <= len(msg):
+        qtype = int.from_bytes(msg[pos:pos + 2], "big")
+    name = ".".join(parts)
+    name = "".join(c for c in name if 32 <= ord(c) < 127).rstrip(".")
+    return qr, name, qtype
+
+
+def extract_queries(pcap_path: str):
+    """PCAP'ten DNS SORGULARINI (UDP/53, qr=0) streaming + hosgorulu cikarir.
+
     Her oge: (time, domain, qtype)
     """
-    from scapy.all import PcapReader, DNS, DNSQR
+    from scapy.all import PcapReader, UDP
 
     with PcapReader(pcap_path) as reader:
         for pkt in reader:
             try:
-                if pkt.haslayer(DNSQR) and pkt.haslayer(DNS) and pkt[DNS].qr == 0:
-                    name = pkt[DNSQR].qname
-                    if isinstance(name, bytes):
-                        name = name.decode(errors="ignore")
-                    name = name.rstrip(".")
-                    if name:
-                        yield float(pkt.time), name, int(pkt[DNSQR].qtype)
+                if not pkt.haslayer(UDP):
+                    continue
+                udp = pkt[UDP]
+                if udp.dport != 53 and udp.sport != 53:
+                    continue
+                res = _lenient_qname(bytes(udp.payload))
+                if res is None:
+                    continue
+                qr, name, qtype = res
+                if qr == 0 and name:
+                    yield float(pkt.time), name, qtype
             except Exception:
-                # Bozuk/eksik paketleri atla
                 continue
 
 
